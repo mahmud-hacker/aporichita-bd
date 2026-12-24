@@ -214,6 +214,7 @@ body{background:radial-gradient(70vmax 50vmax at 10% 0,#1f9d7040,transparent 70%
     <div class="rule"><i>18+</i><span data-en="You must be 18 or older.">বয়স ১৮ বা তার বেশি হতে হবে।</span></div>
     <div class="rule"><i data-en="Respect">সম্মান</i><span data-en="No harassment, threats or hate.">হয়রানি, হুমকি বা ঘৃণা নয়।</span></div>
     <div class="rule"><i data-en="Clean">শালীনতা</i><span data-en="No sexual content.">যৌন বা অশালীন কথা নয়।</span></div>
+    <div class="rule"><i data-en="Country">দেশ</i><span data-en="The other person sees your country, not your city or IP address.">অপরজন আপনার দেশ দেখতে পাবেন, শহর বা IP ঠিকানা নয়।</span></div>
     <div class="rule"><i data-en="Private">গোপনীয়তা</i><span data-en="Don't share your number, address or money details.">নম্বর, ঠিকানা বা টাকার তথ্য দেবেন না।</span></div>
   </div>
   <div class="card">
@@ -238,10 +239,11 @@ body{background:radial-gradient(70vmax 50vmax at 10% 0,#1f9d7040,transparent 70%
 </section>
 <script>
 const $=i=>document.getElementById(i),all=s=>document.querySelectorAll(s);
-let divs={},id,es,scope='bd',en=true,connected=false,online=0,armed,timer,lastType=0,state='wait';
+let divs={},id,es,scope='bd',en=true,connected=false,online=0,armed,timer,lastType=0,state='wait',country='';
 const t=(b,e)=>en?e:b;
 const FLAG='<svg class="flag" viewBox="0 0 20 12" aria-hidden="true"><rect width="20" height="12" fill="#006a4e"/><circle cx="9" cy="6" r="4" fill="#f42a41"/></svg>',GLOBE='<svg class="globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M2.5 12h19"/></svg>';
 all('[data-en]').forEach(x=>x.dataset.bn=x.innerHTML);
+const place=c=>{if(!c)return'';let n=c;try{n=new Intl.DisplayNames([en?'en':'bn'],{type:'region'}).of(c)}catch{}return String.fromCodePoint(...[...c].map(x=>127397+x.charCodeAt()))+' '+n};
 function paint(){
   $('division').hidden=$('divnote').hidden=scope!=='bd';
   all('[data-div]').forEach(x=>x.textContent=x.dataset.div+(divs[x.dataset.div]?' · '+divs[x.dataset.div]:''));
@@ -250,6 +252,7 @@ function paint(){
   all('.lang').forEach(x=>x.textContent=en?'বাংলা':'English');
   $('status').textContent={wait:t('খোঁজা হচ্ছে...','Looking...'),on:t('একজনের সাথে কথা চলছে 🟢','Chatting with a stranger 🟢'),off:t('চ্যাট শেষ 🔴','Chat ended 🔴')}[state];
   $('info').innerHTML=Number(online)+t(' জন অনলাইন · ',' online · ')+(scope==='bd'?t('বাংলাদেশ','Bangladesh')+FLAG:'Worldwide'+GLOBE);
+  if(state!=='wait'&&country)$('info').textContent=t('অপরজন: ','Stranger: ')+place(country)+t(' থেকে',' ')+' · '+Number(online)+t(' জন অনলাইন',' online');
   $('next').textContent=armed?t('নিশ্চিত?','Sure?'):t('পরের জন','Next');
   $('msg').placeholder=t('মেসেজ লিখুন','Type a message');
   $('count').textContent=t('এখন '+online+' জন অনলাইন',online+' online now');$('count').hidden=!online;
@@ -259,13 +262,13 @@ const show=n=>{all('section').forEach(x=>x.classList.toggle('on',x.id===n));$('m
 const add=(text,cls)=>{const p=document.createElement('p');p.textContent=text;p.className=cls||'';$('log').append(p);$('log').scrollTop=1e9};
 const api=(type,extra={})=>fetch('/api',{method:'POST',body:JSON.stringify({id,type,...extra})}).then(r=>r.ok).catch(()=>{add(t('সংযোগ সমস্যা','Connection problem'),'sys');return false});
 const disarm=()=>{clearTimeout(armed);armed=0;paint()};
-function find(){disarm();$('log').textContent='';$('report').disabled=true;set('wait');api('find',{interests:$('tags').value.split(','),scope,division:scope==='bd'?$('division').value:''})}
+function find(){disarm();$('log').textContent='';$('report').disabled=true;country='';set('wait');api('find',{interests:$('tags').value.split(','),scope,division:scope==='bd'?$('division').value:''})}
 function start(){
-  show('chat');$('log').textContent='';set('wait');es?.close();es=new EventSource('/events');
+  show('chat');$('log').textContent='';country='';set('wait');es?.close();es=new EventSource('/events');
   es.onmessage=e=>{const d=JSON.parse(e.data);
     if(d.online){online=d.online;paint()}
     if(d.type==='hello'){id=d.id;find()}
-    if(d.type==='matched'){$('report').disabled=false;set('on');add(t('যুক্ত হয়েছেন। সালাম দিন!','Connected. Say hi!')+(d.common.length?' #'+d.common.join(' #'):''),'sys')}
+    if(d.type==='matched'){$('report').disabled=false;country=/^[A-Z]{2}$/.test(d.country)?d.country:'';set('on');add(t('যুক্ত হয়েছেন। সালাম দিন!','Connected. Say hi!')+(country?' '+place(country):'')+(d.common.length?' #'+d.common.join(' #'):''),'sys')}
     if(d.type==='msg'){$('typing').textContent='';add(d.text)}
     if(d.type==='mine')add(d.text,'me');
     if(d.type==='notice')add(d.text.startsWith('রিপোর্ট')?t(d.text,'Report received.'):t(d.text,'Please slow down.'),'sys');
