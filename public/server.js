@@ -12,11 +12,12 @@ const ipOf = r => (IP_HEADER && r.headers[IP_HEADER]) ||
   (TRUST_PROXY && (r.headers['x-forwarded-for'] || '').split(',').pop().trim()) || r.socket.remoteAddress;
 function ban(ip, hours) {
   bans.set(ip, Date.now() + hours * 3600000); reports.delete(ip);
-  for (const u of users.values()) if (u.ip === ip) u.res.end();
+  for (const u of users.values()) if (u.ip === ip) { leave(u); users.delete(u.id); u.res.end(); }
 }
-const send = (u, type, data = {}) => u.res.write(`data: ${JSON.stringify({ type, ...data })}\n\n`);
-const clean = t => String(t || '').replace(/(\+?(88|৮৮)?[\s-]?[0০][1১]([\s-]?[0-9০-৯]){9})/g, '[number hidden]')
-  .replace(/(https?:\/\/|www\.)\S+/gi, '[link hidden]').trim().slice(0, 500);
+const send = (u, type, data = {}) => !u.res.writableEnded && !u.res.destroyed && u.res.write(`data: ${JSON.stringify({ type, ...data })}\n\n`);
+const clean = t => String(t || '').replace(/((\+|00)?(88|৮৮)?[\s.()-]*[0০][\s.()-]*[1১]([\s.()-]*[0-9০-৯]){9})/g, '[number hidden]')
+  .replace(/(https?:\/\/|www\.)\S+/gi, '[link hidden]').replace(/\b[a-z0-9-]+\.(com|net|org|me|ly|gg|io|xyz|link|bd)\b(\/\S*)?/gi, '[link hidden]')
+  .trim().slice(0, 500).replace(/[\uD800-\uDBFF]$/, ''); // never cut an emoji in half
 
 function leave(u, notify = true) {
   u.waiting = 0;
@@ -34,7 +35,7 @@ function match() {
     // shared interest first; after 6 seconds anyone will do
     if (!b) b = pool.find(x => (!a.interests.length || now - a.waiting > 6000) && (!x.interests.length || now - x.waiting > 6000));
     if (!b) continue;
-    const log = []; a.last = { ip: b.ip, log }; b.last = { ip: a.ip, log };
+    const log = []; a.last = { ip: b.ip, id: b.id, log }; b.last = { ip: a.ip, id: a.id, log };
     a.waiting = b.waiting = 0; a.partner = b.id; b.partner = a.id;
     const common = a.interests.filter(i => b.interests.includes(i));
     send(a, 'matched', { common }); send(b, 'matched', { common });
@@ -42,24 +43,26 @@ function match() {
 }
 function act(u, m) {
   const now = Date.now();
-  u.hits = u.hits.filter(t => now - t < 10000);
-  u.hits.push(now);
-  if (u.hits.length > 30) return send(u, 'notice', { text: 'একটু ধীরে লিখুন।' });
+  if (m.type !== 'stop' && m.type !== 'report') { // leaving and reporting must never be dropped
+    u.hits = u.hits.filter(t => now - t < 10000);
+    if (u.hits.length >= 30) { send(u, 'notice', { text: 'একটু ধীরে লিখুন।' }); return false; }
+    u.hits.push(now);
+  }
   const p = users.get(u.partner);
   if (m.type === 'find') {
     leave(u);
-    u.interests = (Array.isArray(m.interests) ? m.interests : []).slice(0, 5).map(i => String(i).toLowerCase().trim().slice(0, 20)).filter(Boolean);
+    u.interests = (Array.isArray(m.interests) ? m.interests : []).slice(0, 5).map(i => String(i).toLowerCase().replace(/^[\s#]+/, '').trim().slice(0, 20)).filter(Boolean);
     u.scope = m.scope === 'world' ? 'world' : 'bd';
     u.waiting = now; send(u, 'waiting'); match();
   } else if (m.type === 'stop') leave(u);
-  else if (m.type === 'msg' && p) { const text = clean(m.text); if (text) { u.last.log.push({ by: u.ip, text }); if (u.last.log.length > 20) u.last.log.shift(); send(p, 'msg', { text }); send(u, 'mine', { text }); } }
+  else if (m.type === 'msg' && p) { const text = clean(m.text); if (text) { u.last?.log.push({ by: u.id, text }); if (u.last?.log.length > 20) u.last.log.shift(); send(p, 'msg', { text }); send(u, 'mine', { text }); } }
   else if (m.type === 'typing' && p) send(p, 'typing');
   else if (m.type === 'report' && u.last) { // works even after the other person has left
-    const { ip, log } = u.last; u.last = null;
+    const { ip, id, log } = u.last; u.last = null;
     u.blocked.add(ip);
-    const set = reports.get(ip) || new Set(); set.add(u.ip); reports.set(ip, set);
+    const set = reports.get(ip) || new Map(); set.set(u.ip, now); reports.set(ip, set); // reporter ip -> time
     queue.push({ id: crypto.randomUUID(), at: Date.now(), ip, minor: m.reason === 'minor', count: set.size,
-      log: log.map(l => ({ who: l.by === ip ? 'reported' : 'reporter', text: l.text })) });
+      log: log.map(l => ({ who: l.by === id ? 'reported' : 'reporter', text: l.text })) });
     queue = queue.slice(-200);
     if (p && p.ip === ip) leave(u);
     send(u, 'notice', { text: 'রিপোর্ট নেওয়া হয়েছে।' });
@@ -84,8 +87,12 @@ http.createServer((req, res) => {
   if (url.pathname === '/online') return res.end(String(users.size));
   if (url.pathname === '/admin/api') return admin(req, res);
   if (req.method === 'GET' && Object.hasOwn(PAGES, url.pathname)) {
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    return res.end(fs.readFileSync(path.join(__dirname, 'public', PAGES[url.pathname] + '.html'), 'utf8').replaceAll('{{CONTACT}}', CONTACT.replace(/[<>&]/g, '')));
+    // a missing page must not crash the whole server
+    return fs.readFile(path.join(__dirname, 'public', PAGES[url.pathname] + '.html'), 'utf8', (err, html) => {
+      if (err) { res.writeHead(404); return res.end('Not found'); }
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(html.replaceAll('{{CONTACT}}', CONTACT.replace(/[<>&]/g, '')));
+    });
   }
   if ((bans.get(ip) || 0) > Date.now()) { res.writeHead(403); return res.end('Temporarily blocked'); }
   if (req.method === 'GET' && url.pathname === '/events') {
@@ -94,13 +101,14 @@ http.createServer((req, res) => {
     users.set(u.id, u);
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no' });
     send(u, 'hello', { id: u.id, online: users.size });
-    return req.on('close', () => { leave(u); users.delete(u.id); });
+    return res.on('close', () => { leave(u); users.delete(u.id); });
   }
   if (req.method === 'POST' && url.pathname === '/api') {
     let body = '';
+    req.setEncoding('utf8'); // Bangla letters can be split between network chunks
     req.on('data', d => { body += d; if (body.length > 4000) req.destroy(); });
     return req.on('end', () => {
-      try { const m = JSON.parse(body), u = users.get(m.id); if (u) act(u, m); res.writeHead(u ? 204 : 410); }
+      try { const m = JSON.parse(body), u = users.get(m.id); res.writeHead(!u ? 410 : act(u, m) === false ? 429 : 204); }
       catch { res.writeHead(400); }
       res.end();
     });
@@ -108,4 +116,13 @@ http.createServer((req, res) => {
   res.writeHead(404); res.end('Not found');
 }).listen(PORT, () => console.log('Aporichita BD: http://localhost:' + PORT));
 
-setInterval(() => { queue = queue.filter(r => Date.now() - r.at < 86400000); match(); for (const u of users.values()) send(u, 'online', { online: users.size }); }, 3000);
+setInterval(() => {
+  const now = Date.now();
+  queue = queue.filter(r => now - r.at < 86400000);
+  for (const [ip, until] of bans) if (until < now) bans.delete(ip);
+  for (const [ip, set] of reports) { // reports count for 24h only
+    for (const [who, at] of set) if (now - at > 86400000) set.delete(who);
+    if (!set.size) reports.delete(ip);
+  }
+  match(); for (const u of users.values()) send(u, 'online', { online: users.size });
+}, 3000);
