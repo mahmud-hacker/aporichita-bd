@@ -1,30 +1,46 @@
 <!doctype html>
 <html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
 <title>Aporichita BD</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Bengali:wght@600;700&family=Hind+Siliguri:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#0f1220;--card:#1a1f36;--text:#eef0ff;--mut:#9aa0c3;--a:#ff4f7b;--b:#7c5cff}
-.light{--bg:#f4f5fb;--card:#fff;--text:#171a2b;--mut:#5c6280}
+:root{--bg:#0c2a27;--card:#143b36;--text:#f4f7f2;--mut:#a7c2ba;--gold:#e3bd6a;--line:#e3bd6a40}
+.light{--bg:#f3f7f5;--card:#fff;--text:#0c2a27;--mut:#4d6b64;--line:#0c2a2726}
 *{box-sizing:border-box;margin:0}
-body{background:var(--bg);color:var(--text);font-family:system-ui,'Noto Sans Bengali',sans-serif;height:100dvh;display:flex;flex-direction:column;max-width:640px;margin:auto}
-header,footer{display:flex;gap:8px;padding:12px;align-items:center}
-header b{font-size:20px;margin-right:auto;color:var(--a)}
+body{background:var(--bg);color:var(--text);font:16px/1.6 'Hind Siliguri',system-ui,sans-serif;height:100dvh;display:flex;flex-direction:column;max-width:640px;margin:auto}
+header,footer{display:flex;gap:8px;padding:12px 18px;align-items:center}
+header{border-bottom:1px solid var(--line)}
+header b,h1{font-family:'Noto Serif Bengali',Georgia,serif}
+header b{font-size:20px;margin-right:auto}
 small{color:var(--mut)}
-button{border:0;border-radius:12px;padding:11px 15px;background:var(--card);color:var(--text);font:inherit;cursor:pointer}
-button.main{background:linear-gradient(135deg,var(--a),var(--b));color:#fff;font-weight:700}
+a{color:inherit}
+button{border:1px solid var(--line);border-radius:10px;padding:10px 16px;background:none;color:var(--text);font:inherit;cursor:pointer}
+button.main{background:var(--gold);border-color:var(--gold);color:#0c2a27;font-weight:600}
 button:disabled{opacity:.4}
-input[type=text]{flex:1;min-width:0;border:1px solid #7775;border-radius:12px;padding:12px;background:var(--card);color:var(--text);font:inherit}
-#home{margin:auto;padding:24px;text-align:center;display:flex;flex-direction:column;gap:16px;width:100%}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+input[type=text]{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:13px 15px;background:var(--card);color:var(--text);font:inherit}
+#home{flex:1;min-height:0;overflow-y:auto;padding:32px 22px;display:flex;flex-direction:column;gap:18px;text-align:center}
+#home>*{flex-shrink:0}
+h1{font-size:clamp(28px,8vw,42px);line-height:1.45}
+#home input[type=text]{flex:none}
+.scope{display:flex;padding:4px;gap:4px;border:1px solid var(--line);border-radius:14px}
+.scope button{flex:1;border:0}
+.scope button[aria-pressed=true]{background:var(--text);color:var(--bg);font-weight:600}
+#home label{display:flex;gap:12px;text-align:left;font-size:14px;color:var(--mut)}
+#age{width:20px;height:20px;flex-shrink:0;accent-color:var(--gold)}
+#start{padding:15px;font-size:18px}
 #chat{flex:1;display:none;flex-direction:column;min-height:0}
-#log{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
-#log p{max-width:80%;padding:9px 13px;border-radius:16px;background:var(--card);align-self:flex-start;overflow-wrap:anywhere;white-space:pre-wrap}
-#log p.me{align-self:flex-end;background:var(--b);color:#fff}
-#log p.sys{align-self:center;background:none;color:var(--mut);font-size:13px;text-align:center}
-#typing{height:18px;padding:0 14px}
+#log{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:8px}
+#log p{max-width:80%;padding:9px 14px;border-radius:14px 14px 14px 3px;background:var(--card);align-self:flex-start;overflow-wrap:anywhere;white-space:pre-wrap}
+#log p.me{align-self:flex-end;background:var(--gold);color:#0c2a27;border-radius:14px 14px 3px 14px}
+#log p.sys{align-self:center;background:none;color:var(--mut);font-size:14px;text-align:center}
+#typing{min-height:22px;padding:0 18px}
+#next{flex:1}
 </style></head><body>
 <header><b>Aporichita BD</b><small id="online"></small><button id="theme" aria-label="Theme">◐</button></header>
 <section id="home">
   <h1>অপরিচিত কারো সাথে কথা বলুন</h1>
   <small>নাম বা অ্যাকাউন্ট লাগবে না। ফোন নম্বর, ঠিকানা, ছবি বা টাকার তথ্য কাউকে দেবেন না।</small>
+  <div class="scope" role="group"><button id="bd" aria-pressed="true">বাংলাদেশ</button><button id="world" aria-pressed="false">Worldwide</button></div>
   <input type="text" id="tags" placeholder="আগ্রহ: cricket, music, study">
   <label><input type="checkbox" id="age"> আমার বয়স ১৮ বা তার বেশি এবং আমি ভদ্র আচরণ করব, এবং <a href="/terms" target="_blank">শর্তাবলি</a> ও <a href="/privacy" target="_blank">গোপনীয়তা নীতি</a> মানছি</label>
   <button class="main" id="start" disabled>চ্যাট শুরু করুন</button>
@@ -36,33 +52,51 @@ input[type=text]{flex:1;min-width:0;border:1px solid #7775;border-radius:12px;pa
 </section>
 <script>
 const $=i=>document.getElementById(i);
+let scope='bd';
+const t=(bn,en)=>scope==='world'?en:bn;
+const q=s=>document.querySelector(s);
+const bnHome={h:q('h1').textContent,s:q('#home small').textContent,l:q('#home label').innerHTML,p:$('tags').placeholder,b:$('start').textContent};
+function setScope(v){
+  scope=v;const w=v==='world';
+  $('bd').setAttribute('aria-pressed',!w);$('world').setAttribute('aria-pressed',w);
+  q('h1').textContent=w?'Talk to a stranger anywhere':bnHome.h;
+  q('#home small').textContent=w?'No name or account needed. Never share your phone number, address, photos or money details.':bnHome.s;
+  const on=$('age').checked;
+  q('#home label').innerHTML=w?'<input type="checkbox" id="age"> <span>I am 18 or older, will behave respectfully, and accept the <a href="/terms" target="_blank">terms</a> and <a href="/privacy" target="_blank">privacy policy</a> (in Bangla)</span>':bnHome.l;
+  $('age').checked=on;$('age').onchange=e=>$('start').disabled=!e.target.checked;
+  $('tags').placeholder=w?'Interests: music, movies, study':bnHome.p;
+  $('start').textContent=w?'Start chatting':bnHome.b;
+  $('next').textContent=w?'Next':'পরের জন';$('stop').textContent=t('বন্ধ','Stop');$('report').textContent=t('রিপোর্ট','Report');
+  $('sendBtn').textContent=t('পাঠান','Send');$('msg').placeholder=t('মেসেজ লিখুন...','Type a message...');
+}
+$('bd').onclick=()=>setScope('bd');$('world').onclick=()=>setScope('world');
 let id, es, connected=false, lastType=0, timer;
 const add=(text,cls)=>{const p=document.createElement('p');p.textContent=text;p.className=cls||'';$('log').append(p);$('log').scrollTop=1e9};
-const api=(type,extra={})=>fetch('/api',{method:'POST',body:JSON.stringify({id,type,...extra})}).catch(()=>add('সংযোগ সমস্যা','sys'));
+const api=(type,extra={})=>fetch('/api',{method:'POST',body:JSON.stringify({id,type,...extra})}).catch(()=>add(t('সংযোগ সমস্যা','Connection problem'),'sys'));
 function state(on){connected=on;$('msg').disabled=$('sendBtn').disabled=!on;if(on)$('report').disabled=false;$('typing').textContent=''}
-function find(){$('log').textContent='';state(false);$('report').disabled=true;api('find',{interests:$('tags').value.split(',')})}
+function find(){$('log').textContent='';state(false);$('report').disabled=true;api('find',{interests:$('tags').value.split(','),scope})}
 function start(){
   $('home').style.display='none';$('chat').style.display='flex';state(false);
   es=new EventSource('/events');
   es.onmessage=e=>{const d=JSON.parse(e.data);
     if(d.online)$('online').textContent=d.online+' online';
     if(d.type==='hello'){id=d.id;find()}
-    if(d.type==='waiting')add('কাউকে খোঁজা হচ্ছে...','sys');
-    if(d.type==='matched'){state(true);add('একজনের সাথে যুক্ত হয়েছেন। সালাম দিন!'+(d.common.length?' মিল: '+d.common.join(', '):''),'sys')}
+    if(d.type==='waiting')add(t('কাউকে খোঁজা হচ্ছে...','Looking for someone...'),'sys');
+    if(d.type==='matched'){state(true);add(t('একজনের সাথে যুক্ত হয়েছেন। সালাম দিন!','Connected. Say hello!')+(d.common.length?t(' মিল: ',' Shared: ')+d.common.join(', '):''),'sys')}
     if(d.type==='msg'){$('typing').textContent='';add(d.text)}
     if(d.type==='mine')add(d.text,'me');
-    if(d.type==='notice')add(d.text,'sys');
-    if(d.type==='left'){state(false);add('অপরজন চলে গেছেন। Next চাপুন।','sys')}
-    if(d.type==='typing'){$('typing').textContent='লিখছেন...';clearTimeout(timer);timer=setTimeout(()=>$('typing').textContent='',1500)}
+    if(d.type==='notice')add(t(d.text,d.text.startsWith('রিপোর্ট')?'Report received.':'Please slow down.'),'sys');
+    if(d.type==='left'){state(false);add(t('অপরজন চলে গেছেন। Next চাপুন।','Stranger left. Press Next.'),'sys')}
+    if(d.type==='typing'){$('typing').textContent=t('লিখছেন...','Typing...');clearTimeout(timer);timer=setTimeout(()=>$('typing').textContent='',1500)}
   };
-  es.onerror=()=>{state(false);if(es.readyState===2)return add('সংযোগ বন্ধ। আপনি সাময়িকভাবে ব্লক হয়ে থাকতে পারেন।','sys');add('সংযোগ বিচ্ছিন্ন। আবার চেষ্টা হচ্ছে...','sys')};
+  es.onerror=()=>{state(false);if(es.readyState===2)return add(t('সংযোগ বন্ধ। আপনি সাময়িকভাবে ব্লক হয়ে থাকতে পারেন।','Disconnected. You may be temporarily blocked.'),'sys');add(t('সংযোগ বিচ্ছিন্ন। আবার চেষ্টা হচ্ছে...','Connection lost. Retrying...'),'sys')};
 }
 function sendMsg(){const t=$('msg').value.trim();if(t&&connected){api('msg',{text:t});$('msg').value=''}}
 $('age').onchange=e=>$('start').disabled=!e.target.checked;
 $('start').onclick=start;
 $('next').onclick=find;
 $('stop').onclick=()=>{api('stop');es.close();state(false);$('chat').style.display='none';$('home').style.display='flex';$('online').textContent=''};
-$('report').onclick=()=>{if(confirm('এই ব্যক্তিকে রিপোর্ট করবেন?')){const minor=confirm('তার বয়স কি ১৮-এর কম মনে হয়েছে? হ্যাঁ হলে OK, না হলে Cancel।');api('report',{reason:minor?'minor':'abuse'});state(false);$('report').disabled=true}};
+$('report').onclick=()=>{if(confirm(t('এই ব্যক্তিকে রিপোর্ট করবেন?','Report this person?'))){const minor=confirm(t('তার বয়স কি ১৮-এর কম মনে হয়েছে? হ্যাঁ হলে OK, না হলে Cancel।','Did they seem under 18? OK for yes, Cancel for no.'));api('report',{reason:minor?'minor':'abuse'});state(false);$('report').disabled=true}};
 $('sendBtn').onclick=sendMsg;
 $('msg').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)sendMsg()};
 $('msg').oninput=()=>{if(connected&&Date.now()-lastType>1000){lastType=Date.now();api('typing')}};
