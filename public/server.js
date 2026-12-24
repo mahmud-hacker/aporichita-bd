@@ -5,6 +5,7 @@ const TRUST_PROXY = process.env.TRUST_PROXY === '1'; // set 1 only behind your h
 const IP_HEADER = (process.env.CLIENT_IP_HEADER || '').toLowerCase(); // Render: cf-connecting-ip
 const ADMIN_KEY = process.env.ADMIN_KEY || '', CONTACT = process.env.CONTACT_EMAIL || 'CONTACT_EMAIL সেট করা হয়নি';
 const PAGES = { '/': 'index', '/terms': 'terms', '/privacy': 'privacy', '/admin': 'admin' };
+const DIVS = ['Rangpur', 'Rajshahi', 'Mymensingh', 'Sylhet', 'Dhaka', 'Khulna', 'Barishal', 'Chattogram'];
 let queue = []; // reports waiting for a moderator (memory only, deleted after 24h)
 const users = new Map(), reports = new Map(), bans = new Map();
 
@@ -53,6 +54,7 @@ function act(u, m) {
     leave(u);
     u.interests = (Array.isArray(m.interests) ? m.interests : []).slice(0, 5).map(i => String(i).toLowerCase().replace(/^[\s#]+/, '').trim().slice(0, 20)).filter(Boolean);
     u.scope = m.scope === 'world' ? 'world' : 'bd';
+    u.division = u.scope === 'bd' && DIVS.includes(m.division) ? m.division : ''; // self-chosen, optional
     u.waiting = now; send(u, 'waiting'); match();
   } else if (m.type === 'stop') leave(u);
   else if (m.type === 'msg' && p) { const text = clean(m.text); if (text) { u.last?.log.push({ by: u.id, text }); if (u.last?.log.length > 20) u.last.log.shift(); send(p, 'msg', { text }); send(u, 'mine', { text }); } }
@@ -85,6 +87,12 @@ http.createServer((req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('X-Frame-Options', 'DENY'); res.setHeader('Referrer-Policy', 'no-referrer');
   if (url.pathname === '/health') return res.end('ok');
   if (url.pathname === '/online') return res.end(String(users.size));
+  if (url.pathname === '/divisions') { // totals only; small groups stay hidden
+    const n = {};
+    for (const u of users.values()) if (u.division) n[u.division] = (n[u.division] || 0) + 1;
+    res.setHeader('Content-Type', 'application/json');
+    return res.end(JSON.stringify(Object.fromEntries(Object.entries(n).filter(([, c]) => c >= 5))));
+  }
   if (url.pathname === '/admin/api') return admin(req, res);
   if (req.method === 'GET' && Object.hasOwn(PAGES, url.pathname)) {
     // a missing page must not crash the whole server
