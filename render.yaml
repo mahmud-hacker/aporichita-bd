@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: aporichita-bd
+    runtime: node
+    plan: free
+    buildCommand: "true"
+    startCommand: node server.js
+    healthCheckPath: /health
+    envVars:
+      - key: CLIENT_IP_HEADER
+        value: cf-connecting-ip
+      - key: ADMIN_KEY
+        generateValue: true
+      - key: CONTACT_EMAIL
+        sync: false
