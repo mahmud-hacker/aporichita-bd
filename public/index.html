@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+<title>Aporichita BD</title>
+<style>
+:root{--bg:#0f1220;--card:#1a1f36;--text:#eef0ff;--mut:#9aa0c3;--a:#ff4f7b;--b:#7c5cff}
+.light{--bg:#f4f5fb;--card:#fff;--text:#171a2b;--mut:#5c6280}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--text);font-family:system-ui,'Noto Sans Bengali',sans-serif;height:100dvh;display:flex;flex-direction:column;max-width:640px;margin:auto}
+header,footer{display:flex;gap:8px;padding:12px;align-items:center}
+header b{font-size:20px;margin-right:auto;color:var(--a)}
+small{color:var(--mut)}
+button{border:0;border-radius:12px;padding:11px 15px;background:var(--card);color:var(--text);font:inherit;cursor:pointer}
+button.main{background:linear-gradient(135deg,var(--a),var(--b));color:#fff;font-weight:700}
+button:disabled{opacity:.4}
+input[type=text]{flex:1;min-width:0;border:1px solid #7775;border-radius:12px;padding:12px;background:var(--card);color:var(--text);font:inherit}
+#home{margin:auto;padding:24px;text-align:center;display:flex;flex-direction:column;gap:16px;width:100%}
+#chat{flex:1;display:none;flex-direction:column;min-height:0}
+#log{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+#log p{max-width:80%;padding:9px 13px;border-radius:16px;background:var(--card);align-self:flex-start;overflow-wrap:anywhere;white-space:pre-wrap}
+#log p.me{align-self:flex-end;background:var(--b);color:#fff}
+#log p.sys{align-self:center;background:none;color:var(--mut);font-size:13px;text-align:center}
+#typing{height:18px;padding:0 14px}
+</style></head><body>
+<header><b>Aporichita BD</b><small id="online"></small><button id="theme" aria-label="Theme">◐</button></header>
+<section id="home">
+  <h1>অপরিচিত কারো সাথে কথা বলুন</h1>
+  <small>নাম বা অ্যাকাউন্ট লাগবে না। ফোন নম্বর, ঠিকানা, ছবি বা টাকার তথ্য কাউকে দেবেন না।</small>
+  <input type="text" id="tags" placeholder="আগ্রহ: cricket, music, study">
+  <label><input type="checkbox" id="age"> আমার বয়স ১৮ বা তার বেশি এবং আমি ভদ্র আচরণ করব, এবং <a href="/terms" target="_blank">শর্তাবলি</a> ও <a href="/privacy" target="_blank">গোপনীয়তা নীতি</a> মানছি</label>
+  <button class="main" id="start" disabled>চ্যাট শুরু করুন</button>
+</section>
+<section id="chat">
+  <div id="log" aria-live="polite"></div><small id="typing"></small>
+  <footer style="padding-bottom:0"><button id="next" class="main">Next</button><button id="stop">বন্ধ</button><button id="report">রিপোর্ট</button></footer>
+  <footer><input type="text" id="msg" maxlength="500" placeholder="মেসেজ লিখুন..."><button class="main" id="sendBtn">পাঠান</button></footer>
+</section>
+<script>
+const $=i=>document.getElementById(i);
+let id, es, connected=false, lastType=0, timer;
+const add=(text,cls)=>{const p=document.createElement('p');p.textContent=text;p.className=cls||'';$('log').append(p);$('log').scrollTop=1e9};
+const api=(type,extra={})=>fetch('/api',{method:'POST',body:JSON.stringify({id,type,...extra})}).catch(()=>add('সংযোগ সমস্যা','sys'));
+function state(on){connected=on;$('msg').disabled=$('sendBtn').disabled=!on;if(on)$('report').disabled=false;$('typing').textContent=''}
+function find(){$('log').textContent='';state(false);$('report').disabled=true;api('find',{interests:$('tags').value.split(',')})}
+function start(){
+  $('home').style.display='none';$('chat').style.display='flex';state(false);
+  es=new EventSource('/events');
+  es.onmessage=e=>{const d=JSON.parse(e.data);
+    if(d.online)$('online').textContent=d.online+' online';
+    if(d.type==='hello'){id=d.id;find()}
+    if(d.type==='waiting')add('কাউকে খোঁজা হচ্ছে...','sys');
+    if(d.type==='matched'){state(true);add('একজনের সাথে যুক্ত হয়েছেন। সালাম দিন!'+(d.common.length?' মিল: '+d.common.join(', '):''),'sys')}
+    if(d.type==='msg'){$('typing').textContent='';add(d.text)}
+    if(d.type==='mine')add(d.text,'me');
+    if(d.type==='notice')add(d.text,'sys');
+    if(d.type==='left'){state(false);add('অপরজন চলে গেছেন। Next চাপুন।','sys')}
+    if(d.type==='typing'){$('typing').textContent='লিখছেন...';clearTimeout(timer);timer=setTimeout(()=>$('typing').textContent='',1500)}
+  };
+  es.onerror=()=>{state(false);if(es.readyState===2)return add('সংযোগ বন্ধ। আপনি সাময়িকভাবে ব্লক হয়ে থাকতে পারেন।','sys');add('সংযোগ বিচ্ছিন্ন। আবার চেষ্টা হচ্ছে...','sys')};
+}
+function sendMsg(){const t=$('msg').value.trim();if(t&&connected){api('msg',{text:t});$('msg').value=''}}
+$('age').onchange=e=>$('start').disabled=!e.target.checked;
+$('start').onclick=start;
+$('next').onclick=find;
+$('stop').onclick=()=>{api('stop');es.close();state(false);$('chat').style.display='none';$('home').style.display='flex';$('online').textContent=''};
+$('report').onclick=()=>{if(confirm('এই ব্যক্তিকে রিপোর্ট করবেন?')){const minor=confirm('তার বয়স কি ১৮-এর কম মনে হয়েছে? হ্যাঁ হলে OK, না হলে Cancel।');api('report',{reason:minor?'minor':'abuse'});state(false);$('report').disabled=true}};
+$('sendBtn').onclick=sendMsg;
+$('msg').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)sendMsg()};
+$('msg').oninput=()=>{if(connected&&Date.now()-lastType>1000){lastType=Date.now();api('typing')}};
+$('theme').onclick=()=>document.body.parentElement.classList.toggle('light');
+</script></body></html>

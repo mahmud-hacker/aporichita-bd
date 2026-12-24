@@ -1,0 +1,7 @@
+<!doctype html><html lang="bn"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Moderator</title><style>body{font:16px/1.7 system-ui,sans-serif;max-width:640px;margin:auto;padding:20px;color-scheme:light dark;overflow-wrap:anywhere}article{border-top:1px solid #8886;padding:12px 0}button,input{font:inherit;padding:8px;margin-right:8px}</style><h1>Moderator</h1><input id="k" type="password" placeholder="ADMIN_KEY"><button id="go">Load reports</button><div id="list"></div><script>
+const $=i=>document.getElementById(i);
+async function load(q=''){const r=await fetch('/admin/api'+q,{method:q?'POST':'GET',headers:{'x-admin-key':$('k').value}});const L=$('list');if(!r.ok){L.textContent='Wrong key';return}
+const d=await r.json();L.textContent=d.length?'':'No reports';for(const x of d){const a=document.createElement('article'),p=document.createElement('p');p.style.whiteSpace='pre-wrap';
+p.textContent=(x.minor?'⚠ UNDERAGE CONCERN\n':'')+new Date(x.at).toLocaleString()+' | '+x.ip+' | reports: '+x.count+'\n'+x.log.map(l=>l.who+': '+l.text).join('\n');a.append(p);
+for(const[t,b]of[['Ban 7 days',1],['Dismiss',0]]){const n=document.createElement('button');n.textContent=t;n.onclick=()=>load('?id='+x.id+'&ban='+b);a.append(n)}L.append(a)}}
+$('go').onclick=()=>load();</script></html>
