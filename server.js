@@ -24,7 +24,7 @@ function leave(u, notify = true) {
   u.partner = null;
   if (p) { p.partner = null; if (notify) send(p, 'left'); }
 }
-const canPair = (a, b) => a !== b && b.waiting && !a.blocked.has(b.ip) && !b.blocked.has(a.ip);
+const canPair = (a, b) => a !== b && b.waiting && a.scope === b.scope && !a.blocked.has(b.ip) && !b.blocked.has(a.ip);
 function match() {
   const now = Date.now();
   for (const a of users.values()) {
@@ -49,6 +49,7 @@ function act(u, m) {
   if (m.type === 'find') {
     leave(u);
     u.interests = (Array.isArray(m.interests) ? m.interests : []).slice(0, 5).map(i => String(i).toLowerCase().trim().slice(0, 20)).filter(Boolean);
+    u.scope = m.scope === 'world' ? 'world' : 'bd';
     u.waiting = now; send(u, 'waiting'); match();
   } else if (m.type === 'stop') leave(u);
   else if (m.type === 'msg' && p) { const text = clean(m.text); if (text) { u.last.log.push({ by: u.ip, text }); if (u.last.log.length > 20) u.last.log.shift(); send(p, 'msg', { text }); send(u, 'mine', { text }); } }
