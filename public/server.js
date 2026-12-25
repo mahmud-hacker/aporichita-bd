@@ -7,6 +7,8 @@ const ADMIN_KEY = process.env.ADMIN_KEY || '', CONTACT = process.env.CONTACT_EMA
 const PAGES = { '/': 'index', '/terms': 'terms', '/privacy': 'privacy', '/admin': 'admin' };
 const DIVS = ['Rangpur', 'Rajshahi', 'Mymensingh', 'Sylhet', 'Dhaka', 'Khulna', 'Barishal', 'Chattogram'];
 let queue = []; // reports waiting for a moderator (memory only, deleted after 24h)
+const ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#064e36"/><path fill="#eef8f2" d="M96 120h320v220H230l-86 70v-70H96z"/><circle cx="256" cy="230" r="66" fill="#f4485a"/></svg>';
+const MANIFEST = JSON.stringify({ name: 'Aporichita BD', short_name: 'Aporichita', start_url: '/', display: 'standalone', background_color: '#06130e', theme_color: '#06130e', icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }] });
 const users = new Map(), reports = new Map(), bans = new Map();
 
 const ipOf = r => (IP_HEADER && r.headers[IP_HEADER]) ||
@@ -44,7 +46,7 @@ function match() {
     const log = []; a.last = { ip: b.ip, id: b.id, log }; b.last = { ip: a.ip, id: a.id, log };
     a.waiting = b.waiting = 0; a.partner = b.id; b.partner = a.id;
     const common = a.interests.filter(i => b.interests.includes(i));
-    send(a, 'matched', { common, country: b.country }); send(b, 'matched', { common, country: a.country });
+    send(a, 'matched', { common, country: b.country, gender: b.gender }); send(b, 'matched', { common, country: a.country, gender: a.gender });
   }
 }
 function act(u, m) {
@@ -60,9 +62,12 @@ function act(u, m) {
     u.interests = (Array.isArray(m.interests) ? m.interests : []).slice(0, 5).map(i => String(i).toLowerCase().replace(/^[\s#]+/, '').trim().slice(0, 20)).filter(Boolean);
     u.scope = m.scope === 'world' ? 'world' : 'bd';
     u.division = u.scope === 'bd' && DIVS.includes(m.division) ? m.division : ''; // self-chosen, optional
+    u.gender = ['male', 'female'].includes(m.gender) ? m.gender : '';
     u.waiting = now; send(u, 'waiting'); match();
   } else if (m.type === 'stop') leave(u);
   else if (m.type === 'msg' && p) { const text = clean(m.text); if (text) { u.last?.log.push({ by: u.id, text }); if (u.last?.log.length > 20) u.last.log.shift(); send(p, 'msg', { text }); send(u, 'mine', { text }); } }
+  else if (m.type === 'block' && u.last) { u.blocked.add(u.last.ip); if (p && p.ip === u.last.ip) leave(u); }
+  else if (m.type === 'question' && p) { const n = Math.abs(Math.trunc(m.n) || 0) % 5; send(u, 'question', { n }); send(p, 'question', { n }); }
   else if (m.type === 'typing' && p) send(p, 'typing');
   else if (m.type === 'report' && u.last) { // works even after the other person has left
     const { ip, id, log } = u.last; u.last = null;
@@ -90,6 +95,8 @@ function admin(req, res) {
 http.createServer((req, res) => {
   const url = { pathname: req.url.split('?')[0] }, ip = ipOf(req); // new URL() crashed on "//"
   res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('X-Frame-Options', 'DENY'); res.setHeader('Referrer-Policy', 'no-referrer');
+  if (url.pathname === '/icon.svg') { res.setHeader('Content-Type', 'image/svg+xml'); return res.end(ICON); }
+  if (url.pathname === '/manifest.json') { res.setHeader('Content-Type', 'application/manifest+json'); return res.end(MANIFEST); }
   if (url.pathname === '/health') return res.end('ok');
   if (url.pathname === '/online') return res.end(String(users.size));
   if (url.pathname === '/divisions') { // totals only; small groups stay hidden
