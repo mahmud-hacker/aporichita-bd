@@ -234,11 +234,31 @@ select,input[type=text]{font-size:16px;max-width:100%}
 #home.on{grid-template-rows:none;grid-auto-rows:max-content;align-content:safe center;row-gap:16px}
 #hero{height:auto;align-self:center}
 #rules.on{grid-template-rows:none;grid-auto-rows:max-content;align-content:safe center}
-#rules>.brand{display:none}
-#rules>:nth-child(3){grid-column:1;grid-row:2/span 4;align-self:start;justify-content:flex-start;gap:20px}
-#rules>:nth-child(n+4){grid-column:2}
-.map .m-bd{height:200px}
 }
+</style><style>/* laptop layout */
+.pick{gap:6px}.pick button{flex:1 1 auto;padding-inline:6px;white-space:nowrap;font-size:14px}
+#start{box-shadow:0 10px 0 6px var(--bg),0 -8px 16px var(--bg)}
+@media(min-width:900px){
+#rules.on{--w:1040px;grid-template-columns:1fr 1fr;column-gap:20px;row-gap:12px}
+#rules>.brand{grid-area:2/1;justify-content:flex-start;font-size:26px}
+#rules>.brand img{width:56px;height:56px}
+#rules>:nth-child(3){grid-area:3/1}
+#rules>:nth-child(4){grid-area:4/1}
+#rules>:nth-child(5){grid-area:2/2/7/3;justify-content:center}
+#rules>:nth-child(6){grid-area:5/1}
+#rules>#start{grid-area:6/1;position:static;box-shadow:none}
+.map .m-bd{height:clamp(170px,32vh,280px)}
+}
+@media(min-width:900px) and (max-height:820px){
+#rules{padding-block:10px}#rules.on{row-gap:8px}#rules .card{padding:12px 16px;gap:8px}#rules .rule{font-size:15px;line-height:1.3}
+#rules>.brand img{width:44px;height:44px}#rules button{min-height:38px;padding-block:6px}#rules select,#rules input[type=text]{padding-block:8px}
+.map .m-bd{height:24vh}
+#home .brand.big img{width:72px;height:72px}#home h1{font-size:32px}#home .card{gap:8px;padding:16px}.ticks{gap:2px}
+}
+</style><style>@media(min-width:900px) and (max-height:640px){#rules{padding-block:6px}#rules.on{row-gap:6px}#rules .card{padding:8px 14px;gap:5px}#rules>#start{min-height:40px;padding-block:6px}#rules>.bar button{min-height:34px}}</style><style>/* footer: one style for all five */
+footer{gap:8px;flex-shrink:0}
+footer a,footer button{display:inline-flex;align-items:center;justify-content:center;min-height:40px;min-width:0;padding:6px 16px;border-radius:99px;font-size:14px;line-height:1.4;color:var(--mut);background:var(--glass)!important;border:1px solid var(--edge)!important;box-shadow:none;transition:transform .15s,color .15s}
+footer a:active,footer button:active{transform:scale(.96);color:var(--text)}
 </style></head><body>
 
 <section id="home" class="on">
@@ -359,6 +379,7 @@ all('.seg button').forEach(b=>b.onclick=()=>{en=b.dataset.l==='en';paint()});
 all('.g').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.g==='');b.onclick=()=>{gender=b.dataset.g;all('.g').forEach(x=>x.setAttribute('aria-pressed',x===b))}});
 all('.setbtn').forEach(b=>b.onclick=()=>{$('menu').classList.remove('on');$('settings').showModal()});
 $('aboutbtn').onclick=()=>$('about').showModal();
+document.querySelector('footer a[href="#faq"]').onclick=e=>{e.preventDefault();$('faq').querySelector('details').open=true;$('faq').scrollIntoView({behavior:'smooth',block:'start'})};
 let big=0;$('size').onclick=()=>{big=(big+1)%3;document.documentElement.style.setProperty('--fs',[1,1.15,1.3][big]+'rem')};
 $('quick').onclick=()=>{let ok;try{ok=localStorage.getItem('agreed')}catch{}ok?start():show('rules')};
 $('start').addEventListener('click',()=>{try{localStorage.setItem('agreed','1')}catch{}});
