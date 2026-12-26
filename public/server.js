@@ -18,7 +18,7 @@ const ipOf = r => (IP_HEADER && r.headers[IP_HEADER]) ||
   (TRUST_PROXY && (r.headers['x-forwarded-for'] || '').split(',').pop().trim()) || r.socket.remoteAddress;
 // country only (2 letters), from Cloudflare's header; trusted only behind Cloudflare/Render
 const countryOf = r => {
-  const c = IP_HEADER === 'cf-connecting-ip' ? String(r.headers['cf-ipcountry'] || '').toUpperCase() : '';
+  const c = IP_HEADER === 'cf-connecting-ip' || process.env.RENDER || process.env.TRUST_CF === '1' ? String(r.headers['cf-ipcountry'] || '').toUpperCase() : '';
   return /^[A-Z]{2}$/.test(c) && c !== 'XX' ? c : '';
 };
 function ban(ip, hours) {
@@ -122,7 +122,7 @@ http.createServer((req, res) => {
     if ([...users.values()].filter(u => u.ip === ip).length >= 20) { res.writeHead(429); return res.end(); }
     const u = { id: crypto.randomUUID(), ip, country: countryOf(req), res, interests: [], partner: null, waiting: 0, blocked: new Set(), hits: [] };
     users.set(u.id, u);
-    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no' });
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', 'X-Accel-Buffering': 'no' });
     send(u, 'hello', { id: u.id, online: users.size });
     return res.on('close', () => { leave(u); users.delete(u.id); });
   }
