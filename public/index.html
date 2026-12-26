@@ -402,6 +402,8 @@ document.querySelector('footer a[href="#faq"]').onclick=e=>{e.preventDefault();$
 let big=0;$('size').onclick=()=>{big=(big+1)%3;document.documentElement.style.setProperty('--fs',[1,1.15,1.3][big]+'rem')};
 $('quick').onclick=()=>{let ok;try{ok=localStorage.getItem('agreed')}catch{}ok?start():show('rules')};
 $('start').addEventListener('click',()=>{try{localStorage.setItem('agreed','1')}catch{}});
+for(const b of [...all('.g'),$('bd'),$('world')])b.addEventListener('click',()=>{try{localStorage.setItem('me',JSON.stringify({gender,scope}))}catch{}});
+try{const m=JSON.parse(localStorage.getItem('me'));if(m){document.querySelector('.g[data-g="'+m.gender+'"]').click();$(m.scope).click()}}catch{}
 $('ask').onclick=()=>api('question',{n:Math.random()*QS.length|0});
 $('end').onclick=()=>{$('menu').classList.remove('on');if(state!=='off'){api('stop');set('off')}};
 $('block').onclick=async()=>{$('menu').classList.remove('on');if(await api('block')){$('report').disabled=true;set('off');add(t('ব্লক করা হয়েছে।','Blocked.'),'sys')}};

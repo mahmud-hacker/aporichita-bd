@@ -36,9 +36,9 @@ function leave(u, notify = true) {
   u.partner = null;
   if (p) { p.partner = null; if (notify) send(p, 'left'); }
 }
-// Worldwide includes Bangladesh: a BD-only user can also meet a Worldwide user who is in BD
-const sameRoom = (a, b) => a.scope === b.scope || (a.scope === 'bd' ? b.country === 'BD' : a.country === 'BD');
-const canPair = (a, b) => a !== b && b.waiting && sameRoom(a, b) && !a.blocked.has(b.ip) && !b.blocked.has(a.ip);
+// A Bangladesh choice only meets people who are in Bangladesh; Worldwide meets anyone, Bangladesh included
+const allows = (a, b) => a.scope !== 'bd' || b.country === 'BD';
+const canPair = (a, b) => a !== b && b.waiting && allows(a, b) && allows(b, a) && !a.blocked.has(b.ip) && !b.blocked.has(a.ip);
 function match() {
   const now = Date.now();
   for (const a of users.values()) {
@@ -104,7 +104,7 @@ http.createServer((req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('X-Frame-Options', 'DENY'); res.setHeader('Referrer-Policy', 'no-referrer');
   if (Object.hasOwn(ICONS, url.pathname)) { res.setHeader('Content-Type', 'image/png'); res.setHeader('Cache-Control', 'public, max-age=86400'); return res.end(ICONS[url.pathname]); }
   if (url.pathname === '/manifest.json') { res.setHeader('Content-Type', 'application/manifest+json'); return res.end(MANIFEST); }
-  if (url.pathname === '/health') return res.end('ok');
+  if (url.pathname === '/health') return res.end('ok v5');
   if (url.pathname === '/online') return res.end(String(users.size));
   if (url.pathname === '/divisions') { // totals only; small groups stay hidden
     const n = {};
