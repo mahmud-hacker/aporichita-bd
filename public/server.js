@@ -49,7 +49,8 @@ function match() {
     const log = []; a.last = { ip: b.ip, id: b.id, log }; b.last = { ip: a.ip, id: a.id, log };
     a.waiting = b.waiting = 0; a.partner = b.id; b.partner = a.id;
     const common = a.interests.filter(i => b.interests.includes(i));
-    send(a, 'matched', { common, country: b.country, gender: b.gender }); send(b, 'matched', { common, country: a.country, gender: a.gender });
+    send(a, 'matched', { common, country: b.country, gender: b.gender, you: { country: a.country, gender: a.gender } });
+    send(b, 'matched', { common, country: a.country, gender: a.gender, you: { country: b.country, gender: b.gender } });
   }
 }
 function act(u, m) {
@@ -66,6 +67,7 @@ function act(u, m) {
     u.scope = m.scope === 'world' ? 'world' : 'bd';
     u.division = u.scope === 'bd' && DIVS.includes(m.division) ? m.division : ''; // self-chosen, optional
     u.gender = ['male', 'female'].includes(m.gender) ? m.gender : '';
+    u.country = u.ipCountry || (/^[A-Z]{2}$/.test(m.cc) ? m.cc : ''); // header first, then the phone's time zone
     u.waiting = now; send(u, 'waiting'); match();
   } else if (m.type === 'stop') leave(u);
   else if (m.type === 'msg' && p) { const text = clean(m.text); if (text) { u.last?.log.push({ by: u.id, text }); if (u.last?.log.length > 20) u.last.log.shift(); send(p, 'msg', { text }); send(u, 'mine', { text }); } }
@@ -120,7 +122,7 @@ http.createServer((req, res) => {
   if ((bans.get(ip) || 0) > Date.now()) { res.writeHead(403); return res.end('Temporarily blocked'); }
   if (req.method === 'GET' && url.pathname === '/events') {
     if ([...users.values()].filter(u => u.ip === ip).length >= 20) { res.writeHead(429); return res.end(); }
-    const u = { id: crypto.randomUUID(), ip, country: countryOf(req), res, interests: [], partner: null, waiting: 0, blocked: new Set(), hits: [] };
+    const u = { id: crypto.randomUUID(), ip, country: countryOf(req), ipCountry: countryOf(req), res, interests: [], partner: null, waiting: 0, blocked: new Set(), hits: [] };
     users.set(u.id, u);
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', 'X-Accel-Buffering': 'no' });
     send(u, 'hello', { id: u.id, online: users.size });

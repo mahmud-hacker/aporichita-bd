@@ -347,14 +347,17 @@ const show=n=>{all('section').forEach(x=>x.classList.toggle('on',x.id===n));$('m
 const add=(text,cls)=>{const p=document.createElement('p');p.textContent=text;p.className=cls||'';if(cls!=='sys')p.dataset.time=new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});const l=$('log'),near=l.scrollHeight-l.scrollTop-l.clientHeight<120;l.append(p);if(near||cls==='me')l.scrollTo({top:l.scrollHeight,behavior:'smooth'})};
 const api=(type,extra={})=>fetch('/api',{method:'POST',body:JSON.stringify({id,type,...extra})}).then(r=>r.ok).catch(()=>{add(t('সংযোগ সমস্যা','Connection problem'),'sys');return false});
 const disarm=()=>{clearTimeout(armed);armed=0;paint()};
-function find(){disarm();$('log').textContent='';$('report').disabled=true;country='';theirs=null;set('wait');api('find',{gender,interests:$('tags').value.split(','),scope,division:scope==='bd'?$('division').value:''})}
+const ZONES={'Asia/Dhaka':'BD','Asia/Dacca':'BD','Asia/Kolkata':'IN','Asia/Calcutta':'IN','Asia/Karachi':'PK','Asia/Kathmandu':'NP','Asia/Katmandu':'NP','Asia/Dubai':'AE','Asia/Riyadh':'SA','Asia/Qatar':'QA','Asia/Kuwait':'KW','Asia/Muscat':'OM','Asia/Kuala_Lumpur':'MY','Asia/Singapore':'SG','Europe/London':'GB','Europe/Rome':'IT','America/New_York':'US','America/Chicago':'US','America/Los_Angeles':'US'};
+const tzCountry=()=>ZONES[Intl.DateTimeFormat().resolvedOptions().timeZone]||'';
+const who=g=>g==='male'?t('👨 পুরুষ','👨 Male'):g==='female'?t('👩 নারী','👩 Female'):t('🎭 বেনামী','🎭 Anonymous');
+function find(){disarm();$('log').textContent='';$('report').disabled=true;country='';theirs=null;set('wait');api('find',{cc:tzCountry(),gender,interests:$('tags').value.split(','),scope,division:scope==='bd'?$('division').value:''})}
 function start(){
   show('chat');$('log').textContent='';country='';theirs=null;lost=false;set('wait');es?.close();es=new EventSource('/events');
   es.onmessage=e=>{const d=JSON.parse(e.data);
     if(d.online){online=d.online;paint()}
     if(d.type==='hello'){lost=false;id=d.id;find()}
     if(d.type==='question')add('🎲 '+QS[d.n][en?1:0],'sys');
-    if(d.type==='matched'){$('report').disabled=false;theirs=d.gender||'';country=/^[A-Z]{2}$/.test(d.country)?d.country:'';set('on');add(t('যুক্ত হয়েছেন। সালাম দিন!','Connected. Say hi!')+(country?' '+place(country):'')+(d.common.length?' #'+d.common.join(' #'):''),'sys')}
+    if(d.type==='matched'){$('report').disabled=false;theirs=d.gender||'';country=/^[A-Z]{2}$/.test(d.country)?d.country:'';set('on');add(t('যুক্ত হয়েছেন। সালাম দিন!','Connected. Say hi!')+(country?' '+place(country):'')+(d.common.length?' #'+d.common.join(' #'):''),'sys');if(d.you)add(t('আপনি যুক্ত হয়েছেন: ','You joined as: ')+who(d.you.gender)+' · '+(place(d.you.country)||t('🌍 দেশ অজানা','🌍 Unknown country')),'sys')}
     if(d.type==='msg'){$('typing').textContent='';add(d.text)}
     if(d.type==='mine')add(d.text,'me');
     if(d.type==='notice')add(d.text.startsWith('রিপোর্ট')?t(d.text,'Report received.'):t(d.text,'Please slow down.'),'sys');
