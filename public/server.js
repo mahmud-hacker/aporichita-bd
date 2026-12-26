@@ -36,7 +36,9 @@ function leave(u, notify = true) {
   u.partner = null;
   if (p) { p.partner = null; if (notify) send(p, 'left'); }
 }
-const canPair = (a, b) => a !== b && b.waiting && a.scope === b.scope && !a.blocked.has(b.ip) && !b.blocked.has(a.ip);
+// Worldwide includes Bangladesh: a BD-only user can also meet a Worldwide user who is in BD
+const sameRoom = (a, b) => a.scope === b.scope || (a.scope === 'bd' ? b.country === 'BD' : a.country === 'BD');
+const canPair = (a, b) => a !== b && b.waiting && sameRoom(a, b) && !a.blocked.has(b.ip) && !b.blocked.has(a.ip);
 function match() {
   const now = Date.now();
   for (const a of users.values()) {
