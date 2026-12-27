@@ -112,8 +112,11 @@ http.createServer((req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('X-Frame-Options', 'DENY'); res.setHeader('Referrer-Policy', 'no-referrer');
   if (Object.hasOwn(ICONS, url.pathname)) { res.setHeader('Content-Type', 'image/png'); res.setHeader('Cache-Control', 'public, max-age=86400'); return res.end(ICONS[url.pathname]); }
   if (url.pathname === '/manifest.json') { res.setHeader('Content-Type', 'application/manifest+json'); return res.end(MANIFEST); }
-  if (url.pathname === '/health') return res.end('ok v6');
+  if (url.pathname === '/health') return res.end('ok v7');
   if (url.pathname === '/online') return res.end(String(users.size));
+  if (url.pathname === '/og.png') { // social share picture
+    return require('fs').readFile(require('path').join(__dirname, 'public', 'og.png'), (e, d) => { res.writeHead(e ? 404 : 200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' }); res.end(e ? '' : d); });
+  }
   if (url.pathname === '/divisions') { // totals only; small groups stay hidden
     const n = {};
     for (const u of users.values()) if (u.division) n[u.division] = (n[u.division] || 0) + 1;
