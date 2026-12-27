@@ -38,21 +38,29 @@ function leave(u, notify = true) {
 }
 // A Bangladesh choice only meets people who are in Bangladesh; Worldwide meets anyone, Bangladesh included
 const allows = (a, b) => a.scope !== 'bd' || b.country === 'BD';
+// 0-5s: interests and division must both fit. 5-12s: either one. 12s+: anyone allowed.
+const fit = (a, b) => ({ i: a.interests.some(x => b.interests.includes(x)), d: !!a.division && a.division === b.division });
+const accepts = (a, b, now) => {
+  const w = now - a.waiting, f = fit(a, b), I = a.interests.length > 0, D = !!a.division;
+  if (w >= 12000 || (!I && !D)) return true;
+  return w < 5000 ? (!I || f.i) && (!D || f.d) : (I && f.i) || (D && f.d);
+};
 const canPair = (a, b) => a !== b && b.waiting && allows(a, b) && allows(b, a) && !a.blocked.has(b.ip) && !b.blocked.has(a.ip);
 function match() {
   const now = Date.now();
   for (const a of users.values()) {
     if (!a.waiting) continue;
     const pool = [...users.values()].filter(b => canPair(a, b)).sort((x, y) => x.waiting - y.waiting);
-    let b = pool.find(x => x.interests.some(i => a.interests.includes(i)));
-    // shared interest first; after 6 seconds anyone will do
-    if (!b) b = pool.find(x => (!a.interests.length || now - a.waiting > 6000) && (!x.interests.length || now - x.waiting > 6000));
+    const ok = pool.filter(x => accepts(a, x, now) && accepts(x, a, now));
+    const b = ok.find(x => fit(a, x).i) || ok.find(x => fit(a, x).d) || ok[0];
     if (!b) continue;
     const log = []; a.last = { ip: b.ip, id: b.id, log }; b.last = { ip: a.ip, id: a.id, log };
     a.waiting = b.waiting = 0; a.partner = b.id; b.partner = a.id;
+    const missed = u => (u.interests.length > 0 || !!u.division) && !fit(u, u === a ? b : a).i && !fit(u, u === a ? b : a).d;
+    const fa = missed(a), fb = missed(b);
     const common = a.interests.filter(i => b.interests.includes(i));
-    send(a, 'matched', { common, country: b.country, gender: b.gender, you: { country: a.country, gender: a.gender } });
-    send(b, 'matched', { common, country: a.country, gender: a.gender, you: { country: b.country, gender: b.gender } });
+    send(a, 'matched', { common, fallback: fa, country: b.country, gender: b.gender, you: { country: a.country, gender: a.gender } });
+    send(b, 'matched', { common, fallback: fb, country: a.country, gender: a.gender, you: { country: b.country, gender: b.gender } });
   }
 }
 function act(u, m) {
@@ -104,7 +112,7 @@ http.createServer((req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('X-Frame-Options', 'DENY'); res.setHeader('Referrer-Policy', 'no-referrer');
   if (Object.hasOwn(ICONS, url.pathname)) { res.setHeader('Content-Type', 'image/png'); res.setHeader('Cache-Control', 'public, max-age=86400'); return res.end(ICONS[url.pathname]); }
   if (url.pathname === '/manifest.json') { res.setHeader('Content-Type', 'application/manifest+json'); return res.end(MANIFEST); }
-  if (url.pathname === '/health') return res.end('ok v5');
+  if (url.pathname === '/health') return res.end('ok v6');
   if (url.pathname === '/online') return res.end(String(users.size));
   if (url.pathname === '/divisions') { // totals only; small groups stay hidden
     const n = {};
