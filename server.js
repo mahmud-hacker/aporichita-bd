@@ -63,14 +63,22 @@ function match() {
     send(b, 'matched', { common, fallback: fb, country: a.country, gender: a.gender, you: { country: b.country, gender: b.gender } });
   }
 }
+const LINK = /(https?:\/\/|www\.)\S+|\b[\w-]+\.(com|net|org|me|io|xyz|info|bd|ly|app)\b(\/\S*)?|@[a-z0-9_.]{3,}/gi;
+const BAD = /\b(fuck|bitch|xnxx|porn)\w*|চুদ|খানকি|মাগী/gi; // add words here
+const filter = t => t.replace(LINK, '***').replace(BAD, '***');
 function act(u, m) {
   const now = Date.now();
-  if (m.type !== 'stop' && m.type !== 'report') { // leaving and reporting must never be dropped
+  if (m.type !== 'stop' && m.type !== 'report' && m.type !== 'seen') { // leaving and reporting must never be dropped
     u.hits = u.hits.filter(t => now - t < 10000);
     if (u.hits.length >= 30) { send(u, 'notice', { text: 'একটু ধীরে লিখুন।' }); return false; }
     u.hits.push(now);
   }
   const p = users.get(u.partner);
+  if (m.type === 'msg') { // more than 5 messages in a second: 5 second cooldown
+    u.burst = (u.burst || []).filter(t => now - t < 1000); u.burst.push(now);
+    if (u.burst.length > 5) u.cool = now + 5000;
+    if (now < u.cool) { send(u, 'notice', { text: '৫ সেকেন্ড অপেক্ষা করুন।' }); return false; }
+  }
   if (m.type === 'find') {
     leave(u);
     u.interests = (Array.isArray(m.interests) ? m.interests : []).slice(0, 5).map(i => String(i).toLowerCase().replace(/^[\s#]+/, '').trim().slice(0, 20)).filter(Boolean);
@@ -80,9 +88,12 @@ function act(u, m) {
     u.country = u.ipCountry || (/^[A-Z]{2}$/.test(m.cc) ? m.cc : ''); // header first, then the phone's time zone
     u.waiting = now; send(u, 'waiting'); match();
   } else if (m.type === 'stop') leave(u);
-  else if (m.type === 'msg' && p) { const text = clean(m.text); if (text) { u.last?.log.push({ by: u.id, text }); if (u.last?.log.length > 20) u.last.log.shift(); send(p, 'msg', { text }); send(u, 'mine', { text }); } }
+  else if (m.type === 'msg' && p) { const text = filter(clean(m.text) || ''); if (text) { const mid = crypto.randomUUID().slice(0, 8), re = m.re ? filter(clean(String(m.re)) || '').slice(0, 60) : ''; u.last?.log.push({ by: u.id, text }); if (u.last?.log.length > 20) u.last.log.shift(); (p.unseen = p.unseen || new Set()).add(mid); send(p, 'msg', { text, mid, re }); send(u, 'mine', { text, mid, re }); } }
+  else if (m.type === 'seen') { if (u.unseen?.delete(m.mid) && p) send(p, 'seen', { mid: m.mid }); }
+  else if (m.type === 'react' && p && ['❤️', '😂', '👍'].includes(m.e) && /^[\w-]{8}$/.test(m.mid)) { send(u, 'react', { mid: m.mid, e: m.e }); send(p, 'react', { mid: m.mid, e: m.e }); }
   else if (m.type === 'block' && u.last) { u.blocked.add(u.last.ip); if (p && p.ip === u.last.ip) leave(u); }
-  else if (m.type === 'question' && p) { const n = Math.abs(Math.trunc(m.n) || 0) % 5; send(u, 'question', { n }); send(p, 'question', { n }); }
+  else if (m.type === 'question' && p) { const total = 1100; u.asked = u.asked || new Set(); let n; do n = crypto.randomInt(total); while ((u.asked.has(n) || p.asked?.has(n)) && u.asked.size < 500); u.asked.add(n); (p.asked = p.asked || new Set()).add(n); // no repeats
+    send(u, 'question', { n }); send(p, 'question', { n }); }
   else if (m.type === 'typing' && p) send(p, 'typing');
   else if (m.type === 'report' && u.last) { // works even after the other person has left
     const { ip, id, log } = u.last; u.last = null;
@@ -112,7 +123,7 @@ http.createServer((req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('X-Frame-Options', 'DENY'); res.setHeader('Referrer-Policy', 'no-referrer');
   if (Object.hasOwn(ICONS, url.pathname)) { res.setHeader('Content-Type', 'image/png'); res.setHeader('Cache-Control', 'public, max-age=86400'); return res.end(ICONS[url.pathname]); }
   if (url.pathname === '/manifest.json') { res.setHeader('Content-Type', 'application/manifest+json'); return res.end(MANIFEST); }
-  if (url.pathname === '/health') return res.end('ok v7');
+  if (url.pathname === '/health') return res.end('ok v9');
   if (url.pathname === '/online') return res.end(String(users.size));
   if (url.pathname === '/og.png') { // social share picture
     return require('fs').readFile(require('path').join(__dirname, 'public', 'og.png'), (e, d) => { res.writeHead(e ? 404 : 200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' }); res.end(e ? '' : d); });
